@@ -29,7 +29,7 @@ export function Hero() {
   const tIda = useSettings(st => st.tIda), tVolta = useSettings(st => st.tVolta), now = useTrip(st => st.now)
   // "Amanhã": usa o horário da rotina (volta, se o destino é casa; ida, nos demais) ou 07:00
   const tomorrowTime = (dest?.kind === 'place' && dest.key === 'home' ? tVolta : tIda) || '07:00'
-  const tomorrow = dep != null && new Date(dep).toDateString() !== new Date(now).toDateString() && dep > now
+  const tomorrow = dep != null && new Date(dep).toDateString() === new Date(now + 86400e3).toDateString()
   const [thanks, setThanks] = useState('')
   const [confirmEnd, setConfirmEnd] = useState(false)
   const set = useTrip(s => s.set)
@@ -123,12 +123,21 @@ export function Hero() {
         <span>Saída</span>
         <button className="chip" type="button" id="dep-now" aria-pressed={dep == null} onClick={() => set({ dep: null })}>Agora</button>
         <button className="chip" type="button" id="dep-tomorrow" aria-pressed={tomorrow} onClick={() => set({ dep: tomorrowAt(tomorrowTime) })}>Amanhã {tomorrowTime}</button>
+        {/* data (até 7 dias: o limite da previsão por hora que o app busca) e hora da saída */}
+        <input type="date" id="dep-date" aria-label="Data da saída" min={isoDate(now)} max={isoDate(now + 6 * 86400e3)} value={isoDate(dep ?? now)}
+          onChange={e => {
+            const [y, mo, da] = e.target.value.split('-').map(Number); if (!y) return
+            const base = new Date(dep ?? (ev?.depMs ?? now)), d = new Date(y, mo - 1, da, base.getHours(), base.getMinutes(), 0, 0)
+            set({ dep: d.getTime() < now - 30 * 60e3 ? null : d.getTime() })
+          }} />
         <input type="time" id="dep" step={300} aria-label="Horário de saída" value={ev ? hhmm(ev.depMs) : ''}
           onChange={e => {
             const [H, M] = e.target.value.split(':').map(Number); if (Number.isNaN(H)) return
-            const d = new Date(); d.setHours(H, M, 0, 0); if (d.getTime() < Date.now() - 30 * 60e3) d.setDate(d.getDate() + 1)
-            set({ dep: d.getTime() })
+            // mantém o dia escolhido; sem dia escolhido, um horário que já passou vira o de amanhã
+            const d = new Date(dep ?? Date.now()); d.setHours(H, M, 0, 0); if (dep == null && d.getTime() < Date.now() - 30 * 60e3) d.setDate(d.getDate() + 1)
+            set({ dep: d.getTime() < Date.now() - 30 * 60e3 ? null : d.getTime() })
           }} />
+        {dep != null && dep - now > 2 * 86400e3 && <small className="when-note" id="dep-far">Mais de 2 dias à frente: a previsão é só tendência.</small>}
       </div>
     </section>
     <Dialog open={confirmEnd && !!ride?.pos} onClose={() => setConfirmEnd(false)} className="confirm-end" labelledBy="end-title">
@@ -182,6 +191,9 @@ function Summary({ s }: { s: RideSummary }) {
 }
 
 /** Horário de amanhã (HH:MM) em milissegundos. */
+/** Data no formato do campo de data (aaaa-mm-dd), no fuso do aparelho. */
+function isoDate(ms: number) { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+
 function tomorrowAt(hm: string) {
   const [h, m] = hm.split(':').map(Number), d = new Date()
   d.setDate(d.getDate() + 1); d.setHours(h || 7, m || 0, 0, 0)

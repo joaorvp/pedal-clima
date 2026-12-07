@@ -7,13 +7,13 @@ import type { HourlyRain } from '../domain/week'
 const HOURLY = 'precipitation_probability,precipitation,temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,uv_index,is_day'
 
 /** Uma chamada para todos os pontos de todas as rotas. */
-export async function fetchWeather(routes: Route[]): Promise<{ perRoute: PointWeather[][]; sun: SunTimes | null }> {
+export async function fetchWeather(routes: Route[], hours = 36): Promise<{ perRoute: PointWeather[][]; sun: SunTimes | null }> {
   const all = routes.flatMap(r => r.samples)
   const p = new URLSearchParams({
     latitude: all.map(x => x.lat.toFixed(4)).join(','), longitude: all.map(x => x.lon.toFixed(4)).join(','),
     minutely_15: 'precipitation', past_minutely_15: '12', forecast_minutely_15: '96', hourly: HOURLY,
-    // 36 h: dá para planejar a saída de amanhã cedo ainda hoje à noite (e de manhã para a manhã seguinte)
-    past_hours: '2', forecast_hours: '36', daily: 'sunrise,sunset', forecast_days: '3', timeformat: 'unixtime', timezone: 'America/Sao_Paulo',
+    // 36 h: dá para planejar a saída de amanhã cedo ainda hoje à noite; com uma data escolhida mais à frente, vai até ela (máx. 7 dias)
+    past_hours: '2', forecast_hours: String(hours), daily: 'sunrise,sunset', forecast_days: String(Math.min(16, Math.ceil(hours / 24) + 1)), timeformat: 'unixtime', timezone: 'America/Sao_Paulo',
   })
   const r = await fetch('https://api.open-meteo.com/v1/forecast?' + p)
   if (!r.ok) throw new Error('previsão indisponível (HTTP ' + r.status + ')')

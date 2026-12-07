@@ -223,7 +223,7 @@ export const useTrip = create<TripState>()((set, get) => ({
       const routes = cands.map(c => prepRoute(c, vias[0] ?? null))
       // nomes únicos (a escolha da rota fica salva pelo nome)
       routes.forEach((r, i) => { const n = routes.slice(0, i).filter(o => o.name.startsWith(r.name)).length; if (n) r.name += n === 1 ? ' · alternativa' : ` · alternativa ${n}` })
-      const [{ perRoute, sun }, elevs] = await Promise.all([fetchWeather(routes), Promise.all(routes.map(fetchElevation))])
+      const [{ perRoute, sun }, elevs] = await Promise.all([fetchWeather(routes, forecastHours(get().dep)), Promise.all(routes.map(fetchElevation))])
       routes.forEach((r, i) => { r.wx = perRoute[i]; r.elev = elevs[i] })
       if (get().mode !== 'trip') return
       const keep = routes.findIndex(r => r.name === useSettings.getState().routePick)
@@ -257,4 +257,14 @@ export async function stitchSaved(o: LatLon, p: SavedPlan, d: LatLon, profile: P
   }
   const [head, tail] = await Promise.all([leg(o, p.line[0], p.head), leg(p.line[p.line.length - 1], d, p.tail)])
   return [...head.slice(0, -1), ...p.line, ...tail.slice(1)]
+}
+
+/** Horas de previsão a buscar: 36 h, ou até a saída escolhida + a viagem (máx. 7 dias). */
+export const forecastHours = (dep: number | null) => dep ? Math.max(36, Math.min(7 * 24 + 6, Math.ceil((dep - Date.now()) / 3600e3) + 8)) : 36
+
+/** A previsão das rotas já cobre a saída escolhida (com folga para a viagem)? */
+export function covers(routes: Route[], dep: number | null): boolean {
+  if (!dep) return true
+  const t = routes[0]?.wx?.[0]?.hourly.time
+  return !t?.length || t[t.length - 1] * 1000 >= dep + 4 * 3600e3
 }

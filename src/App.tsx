@@ -22,7 +22,7 @@ import { InstallBanner, UpdatePrompt, WhatsNew } from './components/Pwa'
 import { lastView, manualHere, startLocation } from './hooks/location'
 import { useShortcuts } from './hooks/shortcuts'
 import { useSettings } from './store/settings'
-import { useTrip } from './store/trip'
+import { covers, useTrip } from './store/trip'
 
 export default function App() {
   const [settings, setSettings] = useState<{ open: boolean; focus?: string }>({ open: false })
@@ -79,6 +79,12 @@ export default function App() {
     if (!watchClear || !local) return
     if (!localSummary(local.wx, Date.now(), useTrip.getState().radarHere).raining) { useTrip.getState().set({ watchClear: false }); rainStopped() }
   }, [watchClear, local])
+  // saída escolhida além da previsão já baixada (ex.: daqui a 3 dias): busca a previsão até lá
+  const dep = useTrip(s => s.dep)
+  useEffect(() => {
+    const t = useTrip.getState()
+    if (t.mode === 'trip' && !t.ride && t.routes.length && !t.loading && !covers(t.routes, dep)) t.refresh()
+  }, [dep])
   // trocar o tipo de rota recalcula o trajeto aberto
   useEffect(() => { if (useTrip.getState().mode === 'trip') { useTrip.getState().set({ routes: [] }); useTrip.getState().refresh() } }, [profile])
   useEffect(() => {

@@ -30,7 +30,7 @@ const errors = [];
 page.on("pageerror", e => errors.push(e.message));
 const cspErrors = [];
 page.on("console", m => { if (/Content Security Policy|Content-Security-Policy/i.test(m.text())) cspErrors.push(m.text()); });
-let offline = false, radarRain = false;
+let offline = false, radarRain = false, lastHours = 0;
 await page.route("**/*", r => {
   const u = r.request().url();
   if (u.startsWith(APP)) return r.continue();
@@ -40,7 +40,7 @@ await page.route("**/*", r => {
   if (u.includes("/v1/elevation")) return r.fulfill({ json: M.elevationJson(u) });
   if (u.includes("air-quality-api")) return r.fulfill({ json: M.airJson });
   if (u.includes("overpass-api")) return r.fulfill({ json: M.overpassJson });
-  if (u.includes("open-meteo")) return r.fulfill({ json: M.weatherJson(u) });
+  if (u.includes("open-meteo")) { const h = new URL(u).searchParams.get("forecast_hours"); if (h) lastHours = +h; return r.fulfill({ json: M.weatherJson(u) }); }
   if (u.includes("photon.komoot.io/api")) return r.fulfill({ json: M.photonJson });
   if (u.includes("nominatim.openstreetmap.org") && u.includes("travado")) return; // nunca responde (rede ruim)
   if (u.includes("nominatim.openstreetmap.org")) return r.fulfill({ json: M.nominatimJson });
@@ -359,6 +359,17 @@ assert.match(await page.textContent(".triphead"), /Trabalho/);
 // planejar amanhã: o botão "Amanhã" muda a saída para o dia seguinte
 await page.evaluate(() => document.getElementById("dep-tomorrow").click()); await page.waitForTimeout(400);
 assert.equal(await page.getAttribute("#dep-tomorrow", "aria-pressed"), "true");
+// escolher a data: daqui a 3 dias busca a previsão até lá e avisa que é tendência
+{
+  const d3 = await page.evaluate(() => { const d = new Date(Date.now() + 3 * 86400e3); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; });
+  // (com a gaveta baixa a linha de saída fica escondida: preenche o campo direto, como faria o seletor de data)
+  await page.evaluate(v => { const i = document.getElementById("dep-date"); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, v); i.dispatchEvent(new Event("input", { bubbles: true })); }, d3);
+  await page.waitForTimeout(1800);
+  assert.equal(await page.inputValue("#dep-date"), d3, "a data escolhida fica no campo");
+  assert.ok(lastHours > 72, "a previsão é buscada até a data escolhida (" + lastHours + " h)");
+  assert.match(await page.textContent("#dep-far"), /tendência/);
+  assert.equal(await page.getAttribute("#dep-tomorrow", "aria-pressed"), "false", "Amanhã só fica marcado quando a data é amanhã");
+}
 await page.evaluate(() => document.getElementById("dep-now").click()); await page.waitForTimeout(300);
 // melhor hora para sair: 12 h de saídas, rolando para o lado; tocar numa barra lá na frente escolhe aquela saída
 assert.equal(await page.locator("#slots .slot").count(), 49, "12 h de saídas, de 15 em 15 min");

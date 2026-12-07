@@ -949,3 +949,7 @@ button.hist-row{cursor:pointer}
 .hero.compact .radar-ahead{margin-top:8px;padding:6px 10px;font-size:13px}
 /* lista de rotas salvas (sem o pontilhado que liga Casa e Trabalho) */
 .saved-routes{display:grid;gap:10px}
+/* data da saída e aviso de previsão distante */
+.when input[type="date"]{min-height:36px}
+.when-note{flex-basis:100%;color:var(--muted);font-size:12.5px}
+@media (max-width:999px){.when input{min-height:44px}}

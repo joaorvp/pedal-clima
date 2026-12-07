@@ -1,6 +1,14 @@
 /** Novidades mostradas uma vez para quem já usava o app. */
-export const CURRENT_APP_VERSION = '2.40.0'
+export const CURRENT_APP_VERSION = '2.40.1'
 export const CHANGELOG = [
+  {
+    version: '2.40.1',
+    title: 'Escolha a data da saída',
+    items: [
+      'No trajeto, além do horário, agora dá para escolher a data da saída, até 7 dias à frente. O app busca a previsão até esse dia.',
+      'Mais de 2 dias à frente, ele avisa que a previsão é só tendência.',
+    ],
+  },
   {
     version: '2.40.0',
     title: 'GPX, tempo real das rotas e radar no pedal',
