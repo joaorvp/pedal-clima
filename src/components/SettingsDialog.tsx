@@ -64,6 +64,7 @@ export function SettingsDialog({ open, onClose, focus }: { open: boolean; onClos
           <div className="row" style={{ marginTop: 10 }}>
             <button className="btn" type="button" id="gps" onClick={() => navigator.geolocation?.getCurrentPosition(
               pos => { onClose(); setPointFromMap('home', [pos.coords.latitude, pos.coords.longitude]) }, () => setGpsMsg('Não consegui sua localização. Permita o acesso no navegador.'))}>Estou em casa agora</button>
+            <button className="btn" type="button" id="hw-in-places" onClick={() => { onClose(); useTrip.getState().set({ placesOpen: {} }) }}>Acertar no mapa</button>
             {gpsMsg && <span className="note" style={{ margin: 0 }}>{gpsMsg}</span>}
           </div>
           <p className="note">Digite um endereço, um lugar ou cole um link do Google Maps. Se não achar, toque no ícone de alvo e marque no mapa. Tudo fica salvo só neste aparelho.</p>

@@ -4,6 +4,7 @@ import { duplicateOf } from '../domain/placeDup'
 import { KINDS, guessKind, kindOf, type KindId } from '../domain/placeKinds'
 import type { LatLon } from '../domain/types'
 import { useSettings } from '../store/settings'
+import { setPointFromMap } from '../store/actions'
 import { useTrip } from '../store/trip'
 import { AddressCombo } from './AddressCombo'
 import { Dialog } from './Dialog'
@@ -44,6 +45,8 @@ function PlacesBody({ start, close }: { start: { ll?: LatLon; name?: string; sha
   const [pt, setPt] = useState<{ ll: LatLon; addr: string } | null>(start.ll ? { ll: start.ll, addr: start.name ?? '' } : null)
   const [editing, setEditing] = useState<string | null>(null), [msg, setMsg] = useState('')
   const [marking, setMarking] = useState(false)
+  // ajustando o ponto de um lugar já salvo ('home', 'work' ou o id do lugar)
+  const [moving, setMoving] = useState<string | null>(null)
   // lugar repetido: o primeiro toque em Salvar avisa; o segundo salva mesmo assim (trocar ponto ou nome zera o aviso)
   const [dupFor, setDupFor] = useState<{ key: string; msg: string } | null>(null)
   const dupKey = (pt ? pt.ll.join() : '') + '|' + name
@@ -119,7 +122,33 @@ function PlacesBody({ start, close }: { start: { ll?: LatLon; name?: string; sha
           <input className="pl-name" id="pl-name" type="text" placeholder="Nome (ex.: Academia, Casa da mãe)" aria-label="Nome do lugar" maxLength={30} value={name} onChange={e => setName(e.target.value)} />
           <KindPicker value={autoKind} onChange={setKind} idPrefix="pl-kind" />
           {dup && <p className="note warn-text" id="pl-dup" role="alert" style={{ margin: 0 }}>{dup} Toque em "Salvar mesmo assim" para criar outro.</p>}
+          {/* o ponto é (ou tem o nome de) Casa/Trabalho: o mais comum é querer corrigir a Casa/Trabalho, não criar outro */}
+          {dup && pt && dupKey2(dup) && <button className="btn" type="button" id="pl-dup-move" onClick={() => {
+            const k = dupKey2(dup)!; setPointFromMap(k, pt.ll); refreshOpenTrip()
+            setMsg(`${k === 'home' ? 'Casa' : 'Trabalho'} agora fica neste ponto.`); setName(''); setKind(null); setPt(null); setDupFor(null)
+          }}><MapPinned className="i" />Mudar {dupKey2(dup) === 'home' ? 'a Casa' : 'o Trabalho'} para este ponto</button>}
           {msg && <p className="note ok-text" id="pl-msg" style={{ margin: 0 }}>{msg}</p>}
+        </section>
+
+        {/* Casa e Trabalho também aqui: dá para conferir e acertar o ponto sem ir aos Ajustes */}
+        <section className="pl-group pl-hw" aria-label="Casa e trabalho">
+          <h3><span className="kdot"><MapPinned className="i" /></span>Casa e trabalho</h3>
+          <ul className="pl-list">
+            {(['home', 'work'] as const).map(k => {
+              const set = k === 'home' ? s.homeSet : s.workSet, label = k === 'home' ? 'Casa' : 'Trabalho'
+              return (
+                <li key={k}>
+                  <div className="pl-row">
+                    <span className={'tag ' + k} aria-hidden="true">{label[0]}</span>
+                    <div className="pname"><b>{label}</b><small>{set ? s.names[k] || 'Ponto marcado no mapa' : 'Ainda não definido'}</small></div>
+                    <div className="pact"><button className="btn sm-btn" type="button" id={'pl-move-' + k} aria-expanded={moving === k} onClick={() => setMoving(moving === k ? null : k)}>{set ? 'Ajustar' : 'Definir'}</button></div>
+                  </div>
+                  {moving === k && <PointEditor ll={set ? s[k] : nearNow() ?? s[k]} label={label} onCancel={() => setMoving(null)}
+                    onSave={ll => { setPointFromMap(k, ll); setMoving(null); refreshOpenTrip(); setMsg(`${label} atualizado${k === 'home' ? 'a' : ''}.`) }} />}
+                </li>
+              )
+            })}
+          </ul>
         </section>
 
         {groups.length ? groups.map(({ k, list }) => (
@@ -134,11 +163,17 @@ function PlacesBody({ start, close }: { start: { ll?: LatLon; name?: string; sha
                       <div className="pname"><input aria-label={'Nome de ' + p.name} defaultValue={p.name} maxLength={30} onBlur={e => s.renamePlace(p.id, e.target.value)} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }} /><small>{p.addr || 'Ponto marcado no mapa'}</small></div>
                       <div className="pact">
                         <button className="ibtn sm" type="button" aria-label={'Trocar o tipo de ' + p.name} aria-expanded={editing === p.id} onClick={() => setEditing(editing === p.id ? null : p.id)}><KindIcon kind={k.id} /></button>
+                        <button className="ibtn sm" type="button" aria-label={'Ajustar o local de ' + p.name + ' no mapa'} aria-expanded={moving === p.id} onClick={() => setMoving(moving === p.id ? null : p.id)}><MapPinned className="i" /></button>
                         <button className="ibtn sm" type="button" aria-label={'Subir ' + p.name} disabled={i === 0} onClick={() => s.shiftPlace(p.id, -1)}><ChevronUp className="i" /></button>
                         <button className="ibtn sm" type="button" aria-label={'Descer ' + p.name} disabled={i === s.places.length - 1} onClick={() => s.shiftPlace(p.id, 1)}><ChevronDown className="i" /></button>
                         <button className="ibtn sm" type="button" aria-label={'Apagar ' + p.name} onClick={() => s.removePlace(p.id)}><Trash2 className="i" /></button>
                       </div>
                     </div>
+                    {moving === p.id && <PointEditor ll={[p.lat, p.lon]} label={p.name} onCancel={() => setMoving(null)}
+                      onSave={async ll => {
+                        s.movePlace(p.id, ll); setMoving(null); setMsg(`"${p.name}" agora fica no ponto escolhido.`)
+                        const n = await reverseName(ll); if (n) useSettings.getState().patch({ places: useSettings.getState().places.map(x => x.id === p.id ? { ...x, addr: n } : x) })
+                      }} />}
                     {editing === p.id && <KindPicker value={k.id} idPrefix={'k-' + p.id} onChange={nk => { s.setPlaceKind(p.id, nk); setEditing(null) }} />}
                   </li>
                 )
@@ -153,4 +188,26 @@ function PlacesBody({ start, close }: { start: { ll?: LatLon; name?: string; sha
         ? <button className="btn primary pl-save" type="button" id="pl-save" onClick={add}><Plus className="i" />{dup ? 'Salvar mesmo assim' : `Salvar ${name.trim() ? `"${name.trim()}"` : 'lugar'}`}</button>
         : <button className="btn primary" type="button" id="pl-done" onClick={close}>Pronto</button>}</div>
   </>
+}
+
+/** Casa ou Trabalho a que o aviso de repetido se refere (para oferecer "Mudar a Casa para este ponto"). */
+const dupKey2 = (msg: string): 'home' | 'work' | null => msg.includes('sua Casa') ? 'home' : msg.includes('seu Trabalho') ? 'work' : null
+
+/** Recalcula o trajeto aberto quando Casa ou Trabalho mudam de lugar. */
+function refreshOpenTrip() { const t = useTrip.getState(); if (t.mode === 'trip' && !t.ride) { t.set({ routes: [] }); t.refresh() } }
+
+/** Acertar o ponto de um lugar já salvo: busca outro endereço ou arraste o alfinete (com satélite). */
+function PointEditor({ ll, label, onSave, onCancel }: { ll: LatLon; label: string; onSave: (ll: LatLon) => void; onCancel: () => void }) {
+  const [p, setP] = useState<LatLon>(ll)
+  return (
+    <div className="pl-edit">
+      <AddressCombo id="pl-edit-search" label={'Buscar outro endereço para ' + label} placeholder="Buscar outro endereço (opcional)" value="" onPick={next => setP(next)} />
+      <MiniMapPin ll={p} onMove={setP} />
+      <p className="pl-precise">Arraste o alfinete (ou toque no mapa) até o ponto certo. Em Satélite fica mais fácil achar o prédio.</p>
+      <div className="row">
+        <button className="btn primary" type="button" id="pl-edit-save" onClick={() => onSave(p)}>Salvar este ponto</button>
+        <button className="btn" type="button" onClick={onCancel}>Cancelar</button>
+      </div>
+    </div>
+  )
 }

@@ -153,6 +153,33 @@ assert.match(await page.textContent("#backup-banner"), /só neste celular.*ainda
   await page.waitForTimeout(300);
   assert.ok(await page.locator("#backup-banner").count() === 0, "depois do backup, o lembrete some por 30 dias");
 }
+// Casa e Trabalho também em Meus lugares: acertar o ponto do Trabalho com o mapinha
+await page.evaluate(() => document.querySelector('.appbar [aria-label^="Meus lugares"]').click()); await page.waitForTimeout(400);
+{
+  const before = await page.evaluate(() => JSON.parse(localStorage.getItem("pedalclima.v1")).work);
+  await page.evaluate(() => document.getElementById("pl-move-work").click()); await page.waitForTimeout(500);
+  await page.locator(".pl-edit .minimap").scrollIntoViewIfNeeded(); await page.waitForTimeout(300);
+  const mm = await page.locator(".pl-edit .minimap").boundingBox();
+  await page.mouse.click(mm.x + mm.width * 0.8, mm.y + mm.height * 0.25); await page.waitForTimeout(200);
+  await page.evaluate(() => document.getElementById("pl-edit-save").click()); await page.waitForTimeout(600);
+  const after = await page.evaluate(() => JSON.parse(localStorage.getItem("pedalclima.v1")).work);
+  assert.ok(Math.abs(after[0] - before[0]) + Math.abs(after[1] - before[1]) > 1e-5, "o Trabalho muda para o ponto escolhido no mapinha");
+  assert.match(await page.textContent("#pl-msg"), /Trabalho atualizado/);
+  // salvar um lugar chamado "Trabalho" oferece mudar o Trabalho, em vez de só barrar
+  await page.evaluate(() => document.getElementById("pl-mark").click()); await page.waitForTimeout(400);
+  await page.fill("#pl-name", "Trabalho"); await page.evaluate(() => document.getElementById("pl-save").click()); await page.waitForTimeout(300);
+  assert.match(await page.textContent("#pl-dup-move"), /Mudar o Trabalho para este ponto/);
+  await page.evaluate(() => document.getElementById("pl-dup-move").click()); await page.waitForTimeout(500);
+  assert.match(await page.textContent("#pl-msg"), /Trabalho agora fica neste ponto/);
+  // devolve o Trabalho ao ponto de antes (buscando o endereço no editor), para os testes seguintes
+  await page.evaluate(() => document.getElementById("pl-move-work").click()); await page.waitForTimeout(400);
+  await page.locator("#pl-edit-search").scrollIntoViewIfNeeded();
+  await page.fill("#pl-edit-search", "lugar"); await page.waitForTimeout(900); await page.keyboard.press("Enter"); await page.waitForTimeout(300);
+  await page.evaluate(() => document.getElementById("pl-edit-save").click()); await page.waitForTimeout(600);
+  const back = await page.evaluate(() => JSON.parse(localStorage.getItem("pedalclima.v1")).work);
+  assert.ok(Math.abs(back[0] - before[0]) + Math.abs(back[1] - before[1]) < 1e-4, "buscar um endereço no editor leva o ponto até ele");
+  await page.evaluate(() => [...document.querySelectorAll("#places .dlg-foot .btn")][0].click()); await page.waitForTimeout(300);
+}
 
 // colar na busca o que o Google Maps compartilha (nome, endereço, link): abre o trajeto até o lugar
 await page.evaluate(() => { const i = document.getElementById("where"); i.focus(); const dt = new DataTransfer(); dt.setData("text/plain", "Mercado do Teste\nRua 9, 12 - Bairro Z, Cidade - UF, 72000-000\nhttps://maps.app.goo.gl/abc"); i.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); });

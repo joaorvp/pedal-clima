@@ -1,6 +1,15 @@
 /** Novidades mostradas uma vez para quem já usava o app. */
-export const CURRENT_APP_VERSION = '2.40.1'
+export const CURRENT_APP_VERSION = '2.40.2'
 export const CHANGELOG = [
+  {
+    version: '2.40.2',
+    title: 'Acertar Casa, Trabalho e lugares no mapa',
+    items: [
+      'Casa e Trabalho agora aparecem também em Meus lugares, com "Ajustar": busque outro endereço ou arraste o alfinete no mapinha (com satélite).',
+      'Cada lugar salvo ganhou o botão de alfinete para acertar o ponto no mapa.',
+      'Ao salvar um lugar no ponto (ou com o nome) da Casa ou do Trabalho, o app oferece "Mudar o Trabalho para este ponto" em vez de só avisar que é repetido.',
+    ],
+  },
   {
     version: '2.40.1',
     title: 'Escolha a data da saída',

@@ -953,3 +953,17 @@ button.hist-row{cursor:pointer}
 .when input[type="date"]{min-height:36px}
 .when-note{flex-basis:100%;color:var(--muted);font-size:12.5px}
 @media (max-width:999px){.when input{min-height:44px}}
+
+/* Meus lugares: Casa e Trabalho no topo, e o editor para acertar o ponto de um lugar salvo */
+.pl-hw .pl-row{grid-template-columns:32px minmax(0,1fr) auto}
+.pl-hw .tag{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;color:#fff;font:800 12px var(--font-display)}
+.pl-hw .tag.home{background:#1b2b4b} .pl-hw .tag.work{background:#e2662a}
+:root[data-theme="dark"] .pl-hw .tag.home{background:#3a5a9a}
+.pl-hw .pname b{display:block;font:600 15px var(--font-body)}
+.pl-hw .pname small{display:block;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sm-btn{min-height:40px;padding:6px 12px}
+@media (max-width:999px){.sm-btn{min-height:44px}}
+.pl-edit{display:grid;gap:8px;margin-top:10px;padding:10px;border-radius:12px;background:var(--surface-2)}
+.pl-edit .row{display:flex;gap:8px;flex-wrap:wrap}
+.pl-edit .row .btn{flex:1;justify-content:center;min-height:44px}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pl-hw .tag.home{background:#3a5a9a}}
