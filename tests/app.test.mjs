@@ -47,7 +47,7 @@ await page.route("**/*", r => {
   if (u.includes("viacep.com.br")) return r.fulfill({ json: M.viacepJson });
   if (u.includes("photon.komoot.io/reverse")) return r.fulfill({ json: M.reverseJson });
   if (u.includes("inmet")) return r.fulfill({ json: M.inmetJson });
-  if (u.includes("weather-maps.json")) return r.fulfill({ json: M.radarJson() });
+  if (u.includes("weather-maps.json")) { const j = M.radarJson(); if (radarRain) j.radar.past.forEach(f => { f.path += "r"; }); return r.fulfill({ json: j }); } // imagem nova = endereço novo, como no radar de verdade
   if (u.includes("tilecache.rainviewer.com")) return r.fulfill({ status: 200, contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: radarRain ? M.rainTile() : M.emptyTile });
   return r.fulfill({ status: 204, body: "" });
 });
@@ -325,7 +325,8 @@ assert.equal(await page.inputValue("#where"), "r", "a tecla vira texto enquanto 
 await page.fill("#where", ""); await page.evaluate(() => document.activeElement?.blur());
 await page.waitForTimeout(300);
 
-// montar o trajeto pelo atalho do trabalho
+// montar o trajeto pelo atalho do trabalho (o radar já mostra chuva: cada imagem do radar é guardada depois de lida)
+radarRain = true;
 await page.evaluate(() => [...document.querySelectorAll(".sc")].find(b => b.textContent.includes("Trabalho")).click());
 await page.waitForTimeout(1200);
 assert.match(await page.textContent(".triphead"), /Você.*Trabalho/s);
@@ -407,7 +408,6 @@ assert.equal(await page.getAttribute("#slots .slot:nth-child(41)", "aria-pressed
 await page.evaluate(() => document.getElementById("dep-now").click()); await page.waitForTimeout(300);
 
 // modo pedal: a bike aparece no mapa e o pedal termina ao chegar
-radarRain = true; // o radar mostra chuva no caminho (a previsão não precisa concordar)
 await page.evaluate(() => document.getElementById("ride").click());
 await page.waitForTimeout(800);
 await page.waitForSelector("#radar-ahead", { timeout: 5000 }).catch(() => {});

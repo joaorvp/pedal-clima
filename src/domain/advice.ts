@@ -12,6 +12,10 @@ export interface TripCtx {
   depLabel: string
   arrLabel: string
   now: number
+  /** radar agora: chuva sobre a rota, a ~km da saída (só para saídas nos próximos 45 min) */
+  radarKm?: number | null
+  /** alerta do INMET de chuva/tempestade valendo durante a viagem */
+  alert?: { title: string; end: number } | null
 }
 
 export function placeName(d: number, c: TripCtx): string {
@@ -50,6 +54,12 @@ export function verdict(ev: Evaluation, c: TripCtx): Verdict {
   if (isRainy(ev, c.probTh)) return { level: 'warn', icon: 'rain', title: 'Leve a capa',
     sub: first ? `${upperFirst(CATS[cat(first.rate)].label)} a partir de ${lowerPlace(first.from, c)}, por volta de ${hhmm(first.t)}.`
       : `Até ${ev.maxProb}% de chance de chuva em algum trecho. Proteja a bateria antes de sair.` }
+  // os modelos dizem seco, mas o radar já vê chuva no caminho: o radar manda nos próximos 30-60 min
+  if (c.radarKm != null) return { level: 'warn', icon: 'rain', title: 'O radar mostra chuva no caminho',
+    sub: `A previsão não vê chuva, mas o radar mostra chuva agora ${c.radarKm < 0.5 ? 'na saída' : `perto do km ${Math.max(1, Math.round(c.radarKm))}`}. Leve a capa ou espere passar (veja o radar no mapa).` }
+  // alerta oficial de tempestade: pancadas de verão surgem de repente, muitas vezes sem os modelos verem
+  if (c.alert) return { level: 'warn', icon: 'storm', title: 'Seco na previsão, mas com alerta do INMET',
+    sub: `Há alerta de ${lowerFirst(c.alert.title)} para a região${isNaN(c.alert.end) ? '' : ` até ${hhmm(c.alert.end)}`}. Pancadas podem surgir sem os modelos verem: leve a capa e confira o radar antes de sair.` }
   if (wet) return { level: 'warn', icon: 'road', title: 'Seco agora, mas a pista está molhada',
     sub: `Choveu ${fmt1(wet.v)} mm nas últimas 3 h perto de ${lowerFirst(wet.where)}. Cuidado nas frenagens.` }
   return { level: 'ok', icon: code >= 3 ? 'cloud' : code >= 1 ? (day ? 'partly' : 'cloud') : (day ? 'sun' : 'cloud'), title: 'Pode ir tranquilo',

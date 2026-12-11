@@ -1,6 +1,15 @@
 /** Novidades mostradas uma vez para quem já usava o app. */
-export const CURRENT_APP_VERSION = '2.40.2'
+export const CURRENT_APP_VERSION = '2.41.0'
 export const CHANGELOG = [
+  {
+    version: '2.41.0',
+    title: 'Menos "seco" quando não está',
+    items: [
+      'Antes de sair (nos próximos 45 min), o app confere também o radar de agora sobre a rota. Se ele vir chuva no caminho, avisa ("O radar mostra chuva no caminho") mesmo que a previsão diga seco.',
+      'Com alerta do INMET de tempestade ou chuva valendo durante a viagem, o app não diz mais "Pode ir tranquilo": avisa que pancadas podem surgir sem os modelos verem.',
+      'Responder "Choveu" depois de um pedal em que o app disse seco agora pesa o dobro, e o app fica mais cauteloso mais rápido.',
+    ],
+  },
   {
     version: '2.40.2',
     title: 'Acertar Casa, Trabalho e lugares no mapa',

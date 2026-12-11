@@ -47,6 +47,12 @@ describe('rotina, bateria e calibragem', () => {
     const fa = { t: 0, dir: 'ida', rainy: true, prob: 70, exp: 1, rained: false }
     expect(calibrate([fa])).toBe(50); expect(calibrate([fa, fa, fa])).toBe(65)
   })
+  it('chuva sem aviso pesa o dobro e o teto é 65%', () => {
+    const fa = { t: 0, dir: 'ida', rainy: true, prob: 70, exp: 1, rained: false }, miss = { ...fa, rainy: false, rained: true }
+    expect(calibrate([fa, fa, fa, fa, fa])).toBe(65)
+    expect(calibrate([fa, fa, fa, fa, miss])).toBe(60)
+    expect(calibrate([fa, miss, miss])).toBe(35)
+  })
 })
 
 describe('velocidade das estimativas', () => {

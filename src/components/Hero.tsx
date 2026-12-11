@@ -1,5 +1,7 @@
 import { BookmarkPlus, House, Navigation, Radar, Share2, Umbrella } from 'lucide-react'
 import { returnPlan } from '../domain/weather'
+import { pointAt } from '../domain/geo'
+import { radarRainAhead } from '../services/radarProbe'
 import { realTime } from '../domain/savedRoutes'
 import { hav } from '../domain/geo'
 import { avoidedText } from '../domain/avoided'
@@ -37,8 +39,26 @@ export function Hero() {
   // gaveta baixa (no pedal ou montando o trajeto): faixa compacta (título, números e botões) para o mapa ficar com a tela
   const sheet = useTrip(s => s.sheet)
 
+  // Antes de sair: além dos modelos, o radar de agora sobre a rota (saídas nos próximos 45 min) e o alerta do INMET.
+  // Os modelos erram as pancadas de verão; o radar e o alerta oficial pegam o que eles não veem.
+  const alerts = useTrip(s => s.alerts), radarPath = useTrip(s => s.radar.frames.at(-1)?.path), radarHost = useTrip(s => s.radar.host)
+  const [radarRoute, setRadarRoute] = useState<{ key: string; km: number | null } | null>(null)
+  const pre = view && !view.riding ? view : null, route0 = pre?.route
+  const soon = !!pre && pre.ev.depMs - now < 45 * 60e3
+  const rKey = radarPath && route0 ? radarPath + '|' + route0.total.toFixed(3) + '|' + route0.line[0].join() : ''
+  useEffect(() => {
+    if (!soon || !route0 || !radarPath || !radarHost) return
+    let alive = true
+    const pts: [number, number][] = []
+    for (let km = 0; km <= route0.total && pts.length < 80; km += 0.5) pts.push(pointAt(route0.line, route0.cum, km))
+    radarRainAhead(radarHost, radarPath, pts).then(i => { if (alive) setRadarRoute({ key: rKey, km: i != null && i >= 0 ? i * 0.5 : null }) })
+    return () => { alive = false }
+  }, [soon, rKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const radarKm = soon && radarRoute?.key === rKey ? radarRoute.km : null
+  const stormAlert = pre ? alerts?.find(a => /chuva|tempestade|temporal|granizo/i.test(a.title) && (isNaN(a.start) || a.start < pre.ev.arr) && (isNaN(a.end) || a.end > pre.ev.depMs)) ?? null : null
+
   let v: Verdict | null = null
-  if (view) v = view.riding ? rideVerdict(view.ev, view.ctx, ride!.d, ride!.off, rideSpeed(ride, speed)) : verdict(view.ev, view.ctx)
+  if (view) v = view.riding ? rideVerdict(view.ev, view.ctx, ride!.d, ride!.off, rideSpeed(ride, speed)) : verdict(view.ev, { ...view.ctx, radarKm, alert: stormAlert })
   if (arrived && !view?.riding) v = { level: 'ok', icon: 'check', title: 'Você chegou', sub: thanks || 'Pedal encerrado. Bom trabalho!' }
   const loading = !view
   const riding = !!view?.riding

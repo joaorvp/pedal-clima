@@ -71,3 +71,22 @@ describe('volta para casa', () => {
     expect(p.best === null || p.best >= Date.now()).toBe(true)
   })
 })
+
+describe('veredito com radar e alerta do INMET', () => {
+  it('previsão seca, mas o radar vê chuva no caminho: avisa', () => {
+    const c = { ...ctx(sampleRoute(now / 1000, false)), radarKm: 3.2 }, ev = evaluate(c.route, 'ida', now, 22)
+    const v = verdict(ev, c)
+    expect(v.level).toBe('warn'); expect(v.title).toMatch(/radar/i); expect(v.sub).toMatch(/km 3/)
+  })
+  it('previsão seca, mas com alerta de tempestade: não diz "pode ir tranquilo"', () => {
+    const c = { ...ctx(sampleRoute(now / 1000, false)), alert: { title: 'Tempestade', end: now + 6 * 3600e3 } }, ev = evaluate(c.route, 'ida', now, 22)
+    const v = verdict(ev, c)
+    expect(v.level).toBe('warn'); expect(v.title).toMatch(/INMET/)
+  })
+  it('sem radar nem alerta, continua tranquilo; com chuva prevista, a previsão manda', () => {
+    const dry = ctx(sampleRoute(now / 1000, false))
+    expect(verdict(evaluate(dry.route, 'ida', now, 22), dry).level).toBe('ok')
+    const wet = { ...ctx(), radarKm: 1 }
+    expect(verdict(evaluate(wet.route, 'ida', now, 22), wet).title).not.toMatch(/radar/i)
+  })
+})
